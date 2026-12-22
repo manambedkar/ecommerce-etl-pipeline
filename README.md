@@ -30,6 +30,12 @@ flowchart LR
 
 Needs Docker with about 10 GB of memory.
 
+## What the input looks like
+
+The producer sends bad data on purpose. The record below, shown in Redpanda Console, is truncated JSON (`{"order_id": "2`). Spark does not crash on it or drop it silently. It routes the record to `orders.dlq` with the reason `parse_error`.
+
+![Truncated record in Redpanda Console](docs/redpanda-malformed-record.png)
+
 ## Measured results (local, simulated data)
 
 **Failure recovery.** 60,000 events were sent; Spark was killed with SIGKILL 75 seconds into the stream, then restarted. After it caught up:
