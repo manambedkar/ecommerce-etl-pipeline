@@ -1,44 +1,23 @@
-# Mini E-Commerce ETL Pipeline 
+# Real-Time E-Commerce Order Pipeline
 
-This project simulates a real E-commerce data engineering workflow. 
-It includes data ingestion, transformation, modeling, and SQL analytics — designed to showcase Big Data engineering skills for roles like TikTok’s Data Platform - E-Commerce Team.
+Streaming order pipeline: simulated orders go through Kafka-compatible Redpanda into PySpark Structured Streaming, land as bronze/silver Parquet, are maintained by Airflow (quality checks, compaction, gold aggregates), and queried with DuckDB. Everything runs locally with Docker Compose.
 
-## Features
-- Generates mock e-commerce order events (simulating Kafka ingestion)
-- ETL pipeline using Spark-like transformations (pandas)
-- Writes clean data into Parquet (common big-data format)
-- Data modeling: FactOrders table
-- SQL analytics using DuckDB
-- End-to-end pipeline: Extract → Transform → Load → Query
+> Work in progress. The original pandas batch version is on the `legacy-batch` branch.
 
-## Project Structure
-raw_orders.json # raw “Kafka-like” events
-clean_orders.parquet # analytics-ready fact table
-generate_orders.py # ingestion simulation
-etl_pipeline.py # ETL pipeline (clean + transform + load)
-analytics.py # SQL analytics queries
-README.md # documentation
+## Architecture
 
+producer (Python) -> Redpanda (orders.raw, orders.dlq) -> Spark Structured Streaming -> bronze / silver Parquet -> Airflow (quality checks -> compaction -> gold) -> DuckDB
 
-## Tech Used
-- Python
-- Pandas (Spark-style ETL)
-- Parquet (columnar storage)
-- DuckDB (SQL engine)
-- Data modeling (fact table)
-- Basic analytics queries
+## Run it
 
-## Example SQL Output
-- Category-level revenue
-- Daily revenue trends
-- User spend analysis
+    docker compose up --build
 
-## Why This Project?
-This project highlights:
-- ETL pipeline design
-- Data ingestion simulation
-- Data transformation logic
-- Schema design + modeling
-- SQL analytics
-- E-commerce domain understanding
+- Redpanda Console: http://localhost:8080
+- Airflow: http://localhost:8081 (login printed in `docker compose logs airflow`)
 
+## Measured so far (local, simulated data)
+
+- Compaction: 1,145 small Parquet files merged into 21 (98% fewer)
+- Grouped revenue query: 0.197 s before, 0.014 s after (median of 3 runs)
+
+More benchmarks, failure tests, and design decisions coming.

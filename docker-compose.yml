@@ -1,0 +1,85 @@
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=1G
+      - --overprovisioned
+      - --node-id=0
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  topic-init:
+    image: redpandadata/redpanda:v24.2.7
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        rpk topic create orders.raw -p 3 --brokers redpanda:9092
+        rpk topic create orders.dlq -p 1 --brokers redpanda:9092
+        exit 0
+
+  producer:
+    build: ./producer
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+    environment:
+      BOOTSTRAP_SERVERS: redpanda:9092
+      TOPIC: orders.raw
+      EVENTS_PER_SEC: "200"
+      TOTAL_EVENTS: "0"
+
+  spark:
+    build: ./streaming
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+    environment:
+      BOOTSTRAP_SERVERS: redpanda:9092
+      TOPIC: orders.raw
+      DLQ_TOPIC: orders.dlq
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+      - ivy-cache:/root/.ivy2
+    mem_limit: 3g
+
+  airflow:
+    build: ./orchestration
+    command: standalone
+    environment:
+      DATA_DIR: /data
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      PYTHONPATH: /opt/airflow/dags
+    volumes:
+      - ./orchestration/dags:/opt/airflow/dags
+      - ./data:/data
+    ports:
+      - "8081:8080"
+    mem_limit: 2500m
+
+  console:
+    image: redpandadata/console:v2.7.2
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"
+
+volumes:
+  ivy-cache:
