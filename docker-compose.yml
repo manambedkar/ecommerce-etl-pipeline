@@ -39,7 +39,7 @@ services:
       BOOTSTRAP_SERVERS: redpanda:9092
       TOPIC: orders.raw
       EVENTS_PER_SEC: "200"
-      TOTAL_EVENTS: "0"
+      TOTAL_EVENTS: "${TOTAL_EVENTS:-0}"
 
   spark:
     build: ./streaming
